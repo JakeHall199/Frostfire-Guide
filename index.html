@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Frost Mage 11.2 Frostfire Guide – Optimization for Experienced Players</title>
+  <!-- Desktop‑only: no responsive meta -->
+  <style>
+    :root{
+      --bg:#0f1224;             /* even deeper than requested background to enhance contrast */
+      --bg-navy:#1a1a2e;        /* requested */
+      --frost-1:#4A90E2;        /* requested */
+      --frost-2:#2C5AA0;        /* requested */
+      --fire-1:#FF6B35;         /* requested */
+      --fire-2:#D84315;         /* requested */
+      --text:#ffffff;           /* primary text */
+      --text-soft:#cfe6ff;      /* light blue secondary */
+      --card-rgba:rgba(74,144,226,0.08);  /* semi‑transparent */
+      --card-border:rgba(74,144,226,0.45);
+      --shadow:0 10px 25px rgba(0,0,0,.45);
+      --glow-frost:0 0 12px rgba(74,144,226,.7),0 0 32px rgba(44,90,160,.35);
+      --glow-fire:0 0 12px rgba(255,107,53,.6),0 0 32px rgba(216,67,21,.35);
+      --radius:18px;
+      --speed:300ms;            /* global animation speed requirement */
+    }
+
+    html,body{height:100%;}
+    body{
+      margin:0; background: radial-gradient(1200px 800px at 75% -10%, rgba(74,144,226,.25), transparent 60%),
+                                  radial-gradient(900px 600px at 15% 110%, rgba(255,107,53,.12), transparent 60%),
+                                  var(--bg-navy);
+      color:var(--text); font: 500 16px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji","Segoe UI Emoji";
+      overflow:hidden; /* desktop canvas feel */
+    }
+
+    /* Layout */
+    .app{ position:relative; width:1200px; margin: 24px auto; padding-bottom:24px; }
+
+    header{
+      background: linear-gradient(135deg, rgba(74,144,226,.25), rgba(255,107,53,.15));
+      border:1px solid var(--card-border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow), var(--glow-frost);
+      padding:22px 28px;
+      backdrop-filter: blur(6px);
+    }
+    header h1{ margin:0 0 6px; font-size:34px; letter-spacing:.5px; text-shadow:0 2px 14px rgba(0,0,0,.35);}
+    header p{ margin:0; color:var(--text-soft); font-size:18px; }
+
+    /* Tabs */
+    .tabs{ display:flex; gap:10px; margin:18px 0; }
+    .tab{
+      user-select:none; cursor:pointer; padding:12px 18px; border-radius:999px; border:1px solid var(--card-border);
+      background: linear-gradient(90deg, rgba(74,144,226,.12), rgba(255,107,53,.12));
+      color:var(--text);
+      box-shadow: var(--shadow);
+      transition: transform var(--speed) ease, box-shadow var(--speed) ease;
+    }
+    .tab:hover{ box-shadow: var(--shadow), var(--glow-frost); transform: translateY(-1px); }
+    .tab.active{ background: linear-gradient(90deg, var(--frost-1), var(--fire-1)); box-shadow: var(--shadow), var(--glow-fire); }
+
+    /* Panels */
+    .panel{
+      display:none; height: calc(100vh - 250px); overflow:auto; padding-right:6px; /* leave visual room for glow */
+    }
+    .panel.active{ display:block; }
+
+    /* Cards / accordions */
+    .card{ background:linear-gradient(180deg, rgba(0,0,0,.25), var(--card-rgba)); border:1px solid var(--card-border); border-left:4px solid var(--frost-1);
+           border-radius: var(--radius); padding: 0; margin:14px 0; box-shadow:var(--shadow); }
+
+    .acc-header{ display:flex; align-items:center; justify-content:space-between; gap:14px; padding:16px 18px; cursor:pointer; user-select:none; }
+    .acc-title{ font-size:18px; letter-spacing:.3px; }
+    .acc-btn{ border:none; border-radius:10px; padding:10px 14px; color:var(--text); background:linear-gradient(90deg, var(--frost-1), var(--fire-1));
+              box-shadow: var(--glow-frost); transition: filter var(--speed) ease, transform var(--speed) ease; }
+    .acc-btn:hover{ filter:brightness(1.08); box-shadow: var(--glow-fire); transform: translateY(-1px); }
+
+    .acc-content{ height:0; overflow:hidden; transition: height var(--speed) ease; border-top:1px solid rgba(255,255,255,.06); }
+    .acc-inner{ padding:18px; }
+
+    /* Utility visuals */
+    .row{ display:flex; gap:14px; align-items:stretch; }
+    .col{ flex:1; }
+    .pill{ display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.06); }
+
+    .button{ cursor:pointer; padding:10px 14px; border-radius:10px; border:1px solid rgba(255,255,255,.12); background: linear-gradient(90deg, var(--frost-1), var(--fire-1));
+             box-shadow: var(--glow-frost); transition: transform var(--speed), box-shadow var(--speed); color:var(--text); font-weight:700; }
+    .button:hover{ transform: translateY(-1px); box-shadow: var(--glow-fire); }
+    .muted{ color:var(--text-soft); font-size:14px; }
+
+    /* Icons: generic circular badge with pulse */
+    .spell{ display:inline-flex; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1); }
+    .badge{ width:22px; height:22px; border-radius:50%; display:inline-block; box-shadow: inset 0 0 0 2px rgba(255,255,255,.15); }
+    .frost{ background: radial-gradient(circle at 35% 35%, #cfe6ff, var(--frost-1)); box-shadow: var(--glow-frost); }
+    .fire{ background: radial-gradient(circle at 35% 35%, #ffd7cc, var(--fire-1)); box-shadow: var(--glow-fire); }
+
+    .pulse{ animation: pulse 1200ms ease-out infinite; }
+    @keyframes pulse{ 0%{ transform:scale(.98);} 50%{ transform:scale(1.04);} 100%{ transform:scale(1);} }
+
+    .list{ counter-reset: num; margin:0; padding-left: 0; }
+    .list li{ list-style:none; margin: 10px 0; background: rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08); padding:10px 12px; border-radius:12px; display:flex; align-items:center; gap:12px; }
+    .list li::before{ counter-increment:num; content: counter(num); width:28px; height:28px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:800;
+                      background: linear-gradient(135deg, var(--frost-1), var(--fire-1)); box-shadow: var(--glow-frost); }
+
+    /* Icicle counter */
+    .icicles{ display:flex; gap:10px; align-items:center; }
+    .icicle{ width:28px; height:28px; border-radius:50%; border:2px solid var(--frost-2); background: rgba(255,255,255,.06); box-shadow: inset 0 0 10px rgba(74,144,226,.35); }
+    .icicle.active{ background: radial-gradient(circle at 35% 35%, #e9f3ff, var(--frost-1)); box-shadow: 0 0 10px rgba(74,144,226,.8), inset 0 0 12px rgba(255,255,255,.65); }
+
+    /* Progress bars */
+    .bar{ position:relative; height:18px; border-radius:999px; background: rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); overflow:hidden; }
+    .bar > .fill{ position:absolute; left:0; top:0; height:100%; width:0; transition: width var(--speed) ease; }
+    .bar .label{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:12px; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.6); }
+
+    .red{ background: linear-gradient(90deg, #7a1020, var(--fire-2)); box-shadow: var(--glow-fire); }
+    .yellow{ background: linear-gradient(90deg, #7a5e10, #ffb300); }
+    .green{ background: linear-gradient(90deg, #0f6a37, #22c55e); }
+
+    /* Warning chip */
+    .warn{ display:inline-flex; align-items:center; gap:8px; padding:8px 12px; border-radius:999px; background: rgba(216,67,21,.18); border:1px solid rgba(216,67,21,.5); color:#ffd7cc; box-shadow: var(--glow-fire); font-weight:700; }
+
+    /* Timer */
+    .timer{ display:flex; align-items:center; gap:18px; }
+    .circle{ width:120px; height:120px; }
+    .count{ font-size:28px; letter-spacing:1px; }
+
+    /* Flowchart */
+    .flow{ display:flex; gap:16px; align-items:center; justify-content:flex-start; flex-wrap:wrap; }
+    .node{ padding:10px 12px; border-radius:12px; border:1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05); }
+    .arrow{ width:28px; height:28px; }
+
+    /* Cards aesthetic */
+    .card.blue{ border-left-color: var(--frost-1); }
+    .card.orange{ border-left-color: var(--fire-1); }
+
+    /* Quick reference grid */
+    .grid{ display:grid; grid-template-columns: repeat(3, 1fr); gap:14px; }
+    .qr-card{ padding:14px; border-radius:16px; background: rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.12); box-shadow: var(--shadow); }
+    .tag{ display:inline-block; padding:4px 8px; border-radius:999px; font-size:12px; border:1px solid rgba(255,255,255,.18); }
+    .tag.blue{ background: rgba(74,144,226,.15); border-color: rgba(74,144,226,.45); }
+    .tag.orange{ background: rgba(255,107,53,.15); border-color: rgba(255,107,53,.45); }
+
+    /* Frost particle canvas overlay */
+    #fx{ position:fixed; inset:0; z-index:-1; }
+
+    /* Scrollbar styling */
+    .panel::-webkit-scrollbar{ width:10px; }
+    .panel::-webkit-scrollbar-thumb{ background: linear-gradient(180deg, var(--frost-2), var(--fire-2)); border-radius:999px; }
+
+    /* Desktop height safeguard */
+    .footer-spacer{ height:20px; }
+  </style>
+</head>
+<body>
+  <canvas id="fx"></canvas>
+  <div class="app">
+    <header>
+      <h1>Frost Mage 11.2 Frostfire Guide</h1>
+      <p>Optimization for Experienced Players</p>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Tabs">
+      <div class="tab active" data-tab="st" role="tab" aria-selected="true" tabindex="0">Single Target</div>
+      <div class="tab" data-tab="aoe" role="tab" aria-selected="false" tabindex="0">AoE</div>
+      <div class="tab" data-tab="core" role="tab" aria-selected="false" tabindex="0">Core Mechanics</div>
+      <div class="tab" data-tab="quick" role="tab" aria-selected="false" tabindex="0">Quick Reference</div>
+    </nav>
+
+    <!-- SINGLE TARGET -->
+    <section class="panel active" id="panel-st" role="tabpanel" aria-labelledby="st">
+      <!-- Flurry Usage -->
+      <div class="card blue">
+        <div class="acc-header" data-acc>
+          <div class="acc-title"><span class="spell"><span class="badge frost"></span> Flurry Usage</span></div>
+          <button class="acc-btn">Open</button>
+        </div>
+        <div class="acc-content">
+          <div class="acc-inner">
+            <div class="row">
+              <div class="col">
+                <p class="muted">Step-by-step examples reflecting 11.2 Frostfire priorities.</p>
+                <div class="row" style="align-items:flex-start;">
+                  <div class="col">
+                    <div class="pill"><span class="badge frost"></span> Scenario 1</div>
+                    <h4>5 Icicles + No Winter's Chill → <span class="spell"><span class="badge frost"></span> Glacial Spike</span> → <span class="spell"><span class="badge frost"></span> Flurry</span></h4>
+                    <ol class="list">
+                      <li>Confirm <strong>5 Icicles</strong> (see counter).</li>
+                      <li>Begin <strong>Glacial Spike</strong> cast.</li>
+                      <li>Queue <strong>Flurry</strong> immediately after Spike to apply <em>Winter's Chill</em> for the Spike + following <em>Ice Lance</em>.</li>
+                      <li>Consume both <em>Winter's Chill</em> charges with <strong>Ice Lance</strong> (double-shatter).</li>
+                    </ol>
+                  </div>
+                  <div class="col">
+                    <div class="pill"><span class="badge frost"></span> Scenario 2</div>
+                    <h4>Casting Frostbolt at 2 Icicles → <span class="spell"><span class="badge frost"></span> Flurry</span> after cast completes</h4>
+                    <ol class="list">
+                      <li>At <strong>2 Icicles</strong>, finish the <strong>Frostbolt</strong> cast.</li>
+                      <li>Fire <strong>Flurry</strong> instantly on cast finish to apply <em>Winter's Chill</em>.</li>
+                      <li>Follow with <strong>Ice Lance</strong> to consume <em>Winter's Chill</em> for a guaranteed shatter.</li>
+                    </ol>
+                  </div>
+                </div>
+              </div>
+              <div class="col">
+                <div class="pill"><span class="badge frost"></span> Visual Icicle Counter</div>
+                <p class="muted">Click to toggle active icicles. Use as a timing aid for Flurry windows.</p>
+                <div class="icicles" id="icicles"></div>
+                <div style="margin-top:10px; display:flex; gap:8px;">
+                  <button class="button" id="icicleDec">-1 Icicle</button>
+                  <button class="button" id="icicleInc">+1 Icicle</button>
+                  <button class="button" id="icicleMax">Set 5</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Priority Rotation -->
+      <div class="card blue">
+        <div class="acc-header" data-acc>
+          <div class="acc-title"><span class="spell"><span class="badge frost"></span> Priority Rotation (Single Target)</span></div>
+          <button class="acc-btn">Open</button>
+        </div>
+        <div class="acc-content">
+          <div class="acc-inner">
+            <ol class="list" id="prioST">
+              <li><span class="spell"><span class="badge frost pulse"></span> Flurry</span> – to set up <em>Winter's Chill</em> windows.</li>
+              <li><span class="spell"><span class="badge frost pulse"></span> Comet Storm</span> – pair with shatter windows when possible.</li>
+              <li><span class="spell"><span class="badge frost pulse"></span> Glacial Spike</span> – ideally into <em>Winter's Chill</em> from Flurry.</li>
+              <li><span class="spell"><span class="badge frost pulse"></span> Frozen Orb</span> – feed procs and icicles; do not cap.</li>
+              <li><span class="spell"><span class="badge frost pulse"></span> Shifting Power</span> – CDR + resource smoothing; channel between windows.</li>
+              <li><span class="spell"><span class="badge frost pulse"></span> Ice Lance</span> – consume <em>Winter's Chill</em> / FoF; avoid munching procs.</li>
+              <li><span class="spell"><span class="badge fire pulse"></span> Frostfire Bolt</span> – filler; empowers via <em>Thermal Conditioning</em>.</li>
+            </ol>
+            <p class="muted">Notes (11.2): Keep <strong>Frozen Orb</strong> usage timely to drive Fingers of Frost. <strong>Thermal Conditioning</strong> elevates <strong>Frostfire Bolt</strong> filler value—maintain uptime without delaying shatter windows.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ice Lance Timing (Flowchart) -->
+      <div class="card blue">
+        <div class="acc-header" data-acc>
+          <div class="acc-title"><span class="spell"><span class="badge frost"></span> Ice Lance Timing – Decision Tree</span></div>
+          <button class="acc-btn">Open</button>
+        </div>
+        <div class="acc-content">
+          <div class="acc-inner">
+            <div class="flow">
+              <div class="node">Fingers of Frost proc?</div>
+              <svg class="arrow" viewBox="0 0 24 24"><path fill="currentColor" d="M4 12h14l-4-4 1.4-1.4L22.8 12l-7.4 5.4L14 16l4-4H4z"/></svg>
+              <div class="node"><strong>Yes</strong> → <em>Immediate</em> <span class="spell"><span class="badge frost"></span> Ice Lance</span></div>
+              <div class="node">No</div>
+              <svg class="arrow" viewBox="0 0 24 24"><path fill="currentColor" d="M4 12h14l-4-4 1.4-1.4L22.8 12l-7.4 5.4L14 16l4-4H4z"/></svg>
+              <div class="node">Is <em>Winter's Chill</em> active?</div>
+              <svg class="arrow" viewBox="0 0 24 24"><path fill="currentColor" d="M4 12h14l-4-4 1.4-1.4L22.8 12l-7.4 5.4L14 16l4-4H4z"/></svg>
+              <div class="node"><strong>Yes</strong> → <span class="spell"><span class="badge frost"></span> Ice Lance</span> (High priority)</div>
+              <div class="node">No</div>
+              <svg class="arrow" viewBox="0 0 24 24"><path fill="currentColor" d="M4 12h14l-4-4 1.4-1.4L22.8 12l-7.4 5.4L14 16l4-4H4z"/></svg>
+              <div class="node">Zero Icicles + Fingers?</div>
+              <div class="node"><strong>Yes</strong> → Use (Medium priority)</div>
+              <div class="node"><strong>No</strong> → Hold for setup</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AOE -->
+    <section class="panel" id="panel-aoe" role="tabpanel" aria-labelledby="aoe">
+      <!-- Death Chill Management -->
+      <div class="card orange">
+        <div class="acc-header" data-acc>
+          <div class="acc-title"><span class="spell"><span class="badge frost"></span> Death Chill Management (0–12)</span></div>
+          <button class="acc-btn">Open</button>
+        </div>
+        <div class="acc-content">
+          <div class="acc-inner">
+            <p class="muted">11.2 priority: Build efficiently, unleash at <strong>12 stacks</strong> during a coordinated burst window.</p>
+            <div class="row" style="align-items:center;">
+              <div class="col">
+                <div class="bar" aria-label="Death Chill">
+                  <div class="fill red" id="dcFill"></div>
+                  <div class="label" id="dcLabel">0 / 12</div>
+                </div>
+              </div>
+              <div class="col" style="flex:0 0 340px; display:flex; gap:8px;">
+                <button class="button" id="dcMinus">-1</button>
+                <button class="button" id="dcPlus">+1</button>
+                <button class="button" id="dcSet12">Set 12</button>
+              </div>
+            </div>
+            <p id="dcAdvice" class="muted" style="margin-top:10px;">0–6: <strong style="color:#ffd7cc">Build immediately</strong>. 7–11: <strong style="color:#ffe59a">Almost ready</strong>. 12: <strong style="color:#b8ffcf">Ready to use</strong>.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Excess Resource Management -->
+      <div class="card orange">
+        <div class="acc-header" data-acc>
+          <div class="acc-title"><span class="spell"><span class="badge fire"></span> Excess Resource Management</span></div>
+          <button class="acc-btn">Open</button>
+        </div>
+        <div class="acc-content">
+          <div class="acc-inner">
+            <div class="row">
+              <div class="col">
+                <div class="pill"><span class="badge fire"></span> Excess Fire</div>
+                <div class="icicles" id="fireEx"></div>
+                <div style="margin-top:10px; display:flex; gap:8px;">
+                  <button class="button" id="fireDec">-</button>
+                  <button class="button" id="fireInc">+</button>
+                </div>
+              </div>
+              <div class="col">
+                <div class="pill"><span class="badge frost"></span> Excess Frost</div>
+                <div class="icicles" id="frostEx"></div>
+                <div style="margin-top:10px; display:flex; gap:8px;">
+                  <button class="button" id="frostDec">-</button>
+                  <button class="button" id="frostInc">+</button>
+                </div>
+              </div>
+            </div>
+            <div id="exWarn" style="margin-top:12px; display:none;" class="warn">Use <strong>Ice Lance</strong> at <strong>2+ Excess Fire</strong> to prevent waste.</div>
+            <p class="muted">Tip: Avoid capping either resource—convert Fire with <strong>Ice Lance</strong> at 2+, convert Frost through <strong>Comet Storm</strong>/<strong>Frozen Orb</strong> setups.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cone of Cold Timing -->
+      <div class="card orange">
+        <div class="acc-header" data-acc>
+          <div class="acc-title"><span class="spell"><span class="badge frost"></span> Cone of Cold Timing</span></div>
+          <button class="acc-btn">Open</button>
+        </div>
+        <div class="acc-content">
+          <div class="acc-inner">
+            <p class="muted">Sequence: <span class="spell"><span class="badge frost"></span> Comet Storm</span> → <span class="spell"><span class="badge frost"></span> Cone of Cold</span> within the shatter window.</p>
+            <div class="timer">
+              <svg class="circle" viewBox="0 0 120 120">
+                <circle cx="60" cy="60" r="54" stroke="rgba(255,255,255,.15)" stroke-width="8" fill="none"/>
+                <circle id="timerArc" cx="60" cy="60" r="54" stroke="url(#grad)" stroke-width="8" fill="none" stroke-linecap="round"
+                        stroke-dasharray="339.292" stroke-dashoffset="339.292"/>
+                <defs>
+                  <linearGradient id="grad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#4A90E2"/>
+                    <stop offset="100%" stop-color="#FF6B35"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+              <div>
+                <div class="count"><span id="timerNum">12.0</span>s</div>
+                <div style="display:flex; gap:8px; margin-top:8px;">
+                  <button class="button" id="tStart">Start 12s</button>
+                  <button class="button" id="tReset">Reset</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CORE MECHANICS -->
+    <section class="panel" id="panel-core" role="tabpanel" aria-labelledby="core">
+      <!-- Shatter Mechanics -->
+      <div class="card blue">
+        <div class="acc-header" data-acc>
+          <div class="acc-title"><span class="spell"><span class="badge frost"></span> Shatter Mechanics</span></div>
+          <button class="acc-btn">Open</button>
+        </div>
+        <div class="acc-content">
+          <div class="acc-inner">
+            <div class="row">
+              <div class="col">
+                <p>Crit chance comparison:</p>
+                <ul class="list">
+                  <li>Normal target: <strong>20%</strong> (example baseline).</li>
+                  <li>Frozen / <em>Winter's Chill</em> target: <strong>~70%</strong> (20% + 50% shatter bonus).</li>
+                </ul>
+                <p class="muted">Always plan to land high-damage spells under shatter: <strong>Glacial Spike</strong>, <strong>Comet Storm</strong>, and follow-up <strong>Ice Lance</strong>.</p>
+              </div>
+              <div class="col">
+                <div class="pill"><span class="badge frost"></span> Winter's Chill Stacks</div>
+                <div class="icicles" id="wcStacks"></div>
+                <div style="margin-top:10px; display:flex; gap:8px;">
+                  <button class="button" id="wcDec">-</button>
+                  <button class="button" id="wcInc">+</button>
+                </div>
+                <p class="muted">Tip: Consume both stacks quickly with <strong>Ice Lance</strong> to double-shatter after <strong>Flurry</strong>.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Thermal Conditioning -->
+      <div class="card blue">
+        <div class="acc-header" data-acc>
+          <div class="acc-title"><span class="spell"><span class="badge fire"></span> Thermal Conditioning (11.2)</span></div>
+          <button class="acc-btn">Open</button>
+        </div>
+        <div class="acc-content">
+          <div class="acc-inner">
+            <p class="muted">Frostfire Bolt damage scales noticeably under <strong>Thermal Conditioning</strong>. Maintain empowered filler while preserving shatter windows.</p>
+            <div class="row" style="align-items:flex-end;">
+              <div class="col">
+                <div class="pill"><span class="badge fire"></span> Without Buff</div>
+                <div class="bar"><div class="fill red" style="width:45%"></div><div class="label">Base</div></div>
+              </div>
+              <div class="col">
+                <div class="pill"><span class="badge fire"></span> With Thermal Conditioning</div>
+                <div class="bar"><div class="fill green" style="width:80%"></div><div class="label">Boosted</div></div>
+              </div>
+            </div>
+            <p class="muted">Rule of thumb: Do not delay <strong>Flurry → Spike</strong> windows; weave <strong>Frostfire Bolt</strong> between cooldowns to keep the buff active.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- QUICK REFERENCE -->
+    <section class="panel" id="panel-quick" role="tabpanel" aria-labelledby="quick">
+      <div class="grid">
+        <div class="qr-card">
+          <h4>Single Target – 7‑Step</h4>
+          <p>
+            <span class="tag blue">1. Flurry</span>
+            <span class="tag blue">2. Comet Storm</span>
+            <span class="tag blue">3. Glacial Spike</span>
+            <span class="tag blue">4. Frozen Orb</span>
+            <span class="tag blue">5. Shifting Power</span>
+            <span class="tag blue">6. Ice Lance</span>
+            <span class="tag orange">7. Frostfire Bolt</span>
+          </p>
+        </div>
+        <div class="qr-card">
+          <h4>AoE – Death Chill</h4>
+          <ul class="list">
+            <li>Build to <strong>12</strong> before detonation.</li>
+            <li>Align with <strong>Comet Storm</strong> / group burst.</li>
+            <li>Avoid capping via smart proc usage.</li>
+          </ul>
+        </div>
+        <div class="qr-card">
+          <h4>Key Talents</h4>
+          <p>
+            <span class="tag blue">Flurry</span>
+            <span class="tag blue">Glacial Spike</span>
+            <span class="tag blue">Frozen Orb</span>
+            <span class="tag orange">Frostfire Bolt</span>
+            <span class="tag orange">Thermal Conditioning</span>
+          </p>
+        </div>
+        <div class="qr-card">
+          <h4>Timing Notes</h4>
+          <ul class="list">
+            <li><strong>Spike</strong> into <strong>Flurry</strong> → double <strong>Ice Lance</strong>.</li>
+            <li><strong>Comet Storm</strong> inside shatter windows.</li>
+            <li><strong>Shifting Power</strong> between windows; avoid clipping CDs.</li>
+          </ul>
+        </div>
+        <div class="qr-card">
+          <h4>Resource Safety</h4>
+          <ul class="list">
+            <li>Don’t cap <strong>Fingers of Frost</strong> or Icicles.</li>
+            <li>Use <strong>Ice Lance</strong> at <strong>2+ Excess Fire</strong>.</li>
+          </ul>
+        </div>
+        <div class="qr-card">
+          <h4>Shatter Reminders</h4>
+          <ul class="list">
+            <li>Winter’s Chill = ~70% crit window.</li>
+            <li>Consume both stacks quickly.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-spacer"></div>
+    </section>
+  </div>
+
+  <script>
+    // ---------- Particles background (frosty motes) ----------
+    (function(){
+      const c = document.getElementById('fx');
+      const ctx = c.getContext('2d');
+      let W = c.width = window.innerWidth, H = c.height = window.innerHeight;
+      const motes = Array.from({length: 90}, ()=>({
+        x: Math.random()*W,
+        y: Math.random()*H,
+        r: Math.random()*2+0.6,
+        vx: (Math.random()-.5)*0.15,
+        vy: (Math.random()-.2)*0.15,
+        a: Math.random()*0.6+0.2
+      }));
+      function draw(){
+        ctx.clearRect(0,0,W,H);
+        for(const m of motes){
+          ctx.beginPath();
+          const g = ctx.createRadialGradient(m.x,m.y,0,m.x,m.y,m.r*3);
+          g.addColorStop(0, `rgba(207,230,255,${m.a})`);
+          g.addColorStop(1, 'rgba(74,144,226,0)');
+          ctx.fillStyle = g; ctx.arc(m.x,m.y,m.r*3,0,Math.PI*2); ctx.fill();
+          m.x += m.vx; m.y += m.vy; m.y = (m.y+H)%H; m.x = (m.x+W)%W;
+        }
+        requestAnimationFrame(draw);
+      }
+      window.addEventListener('resize',()=>{ W=c.width=innerWidth; H=c.height=innerHeight; });
+      draw();
+    })();
+
+    // ---------- Tabs ----------
+    const tabs = document.querySelectorAll('.tab');
+    const panels = {
+      st: document.getElementById('panel-st'),
+      aoe: document.getElementById('panel-aoe'),
+      core: document.getElementById('panel-core'),
+      quick: document.getElementById('panel-quick'),
+    };
+    tabs.forEach(t=>{
+      t.addEventListener('click', ()=>activateTab(t.dataset.tab));
+      t.addEventListener('keydown', e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); activateTab(t.dataset.tab); }});
+    });
+    function activateTab(key){
+      tabs.forEach(t=> t.classList.toggle('active', t.dataset.tab===key));
+      Object.entries(panels).forEach(([k,p])=> p.classList.toggle('active', k===key));
+    }
+
+    // ---------- Accordions (expandables with smooth slide‑down 300ms) ----------
+    document.querySelectorAll('[data-acc]').forEach(head=>{
+      const card = head.parentElement;
+      const content = head.nextElementSibling;
+      const btn = head.querySelector('.acc-btn');
+      btn.addEventListener('click', toggle);
+      head.addEventListener('click', e=>{ if(e.target!==btn) toggle(); });
+      function toggle(){
+        const open = content.style.height && content.style.height!=='0px';
+        if(!open){ content.style.display='block'; const h = content.children[0].scrollHeight; content.style.height = h+'px'; btn.textContent='Close'; }
+        else{ content.style.height = content.scrollHeight+'px'; requestAnimationFrame(()=>{ content.style.height='0px'; }); btn.textContent='Open'; }
+        content.addEventListener('transitionend', ()=>{ if(content.style.height==='0px') content.style.display=''; }, {once:true});
+      }
+    });
+
+    // ---------- Icicle counter ----------
+    const icicleWrap = document.getElementById('icicles');
+    let icicles = 0; function renderIcicles(){ icicleWrap.innerHTML=''; for(let i=0;i<5;i++){ const b=document.createElement('div'); b.className='icicle'+(i<icicles?' active':''); icicleWrap.appendChild(b);} }
+    renderIcicles();
+    document.getElementById('icicleInc').onclick=()=>{ icicles=Math.min(5,icicles+1); renderIcicles(); };
+    document.getElementById('icicleDec').onclick=()=>{ icicles=Math.max(0,icicles-1); renderIcicles(); };
+    document.getElementById('icicleMax').onclick=()=>{ icicles=5; renderIcicles(); };
+
+    // ---------- Death Chill progress (0–12) with color segments ----------
+    const dcFill = document.getElementById('dcFill');
+    const dcLabel = document.getElementById('dcLabel');
+    const dcAdvice = document.getElementById('dcAdvice');
+    let dc=0; updateDC();
+    function updateDC(){
+      const pct = (dc/12)*100; dcFill.style.width=pct+'%'; dcLabel.textContent=`${dc} / 12`;
+      dcFill.classList.remove('red','yellow','green');
+      if(dc<=6){ dcFill.classList.add('red'); dcAdvice.textContent='0–6: Build immediately. 7–11: Almost ready. 12: Ready to use.'; }
+      else if(dc<12){ dcFill.classList.add('yellow'); dcAdvice.textContent='7–11: Almost ready – prep your burst window.'; }
+      else{ dcFill.classList.add('green'); dcAdvice.textContent='12: Ready to use – align with Comet Storm / group cooldowns.'; }
+    }
+    document.getElementById('dcPlus').onclick=()=>{ dc=Math.min(12,dc+1); updateDC(); };
+    document.getElementById('dcMinus').onclick=()=>{ dc=Math.max(0,dc-1); updateDC(); };
+    document.getElementById('dcSet12').onclick=()=>{ dc=12; updateDC(); };
+
+    // ---------- Excess Resource Management ----------
+    function makeExcess(containerId, color){
+      const el = document.getElementById(containerId); let val=0; render();
+      function render(){ el.innerHTML=''; for(let i=0;i<4;i++){ const b=document.createElement('div'); b.className='icicle'+(i<val?' active':''); if(color==='fire') b.style.borderColor='var(--fire-2)'; if(color==='fire' && i<val) b.style.background='radial-gradient(circle at 35% 35%, #ffd7cc, var(--fire-1))'; el.appendChild(b);} if(color==='fire'){ document.getElementById('exWarn').style.display = (val>=2)?'inline-flex':'none'; }}
+      return {
+        inc(){ val=Math.min(4,val+1); render(); },
+        dec(){ val=Math.max(0,val-1); render(); }
+      };
+    }
+    const fireEx = makeExcess('fireEx','fire');
+    const frostEx = makeExcess('frostEx','frost');
+    document.getElementById('fireInc').onclick=()=>fireEx.inc();
+    document.getElementById('fireDec').onclick=()=>fireEx.dec();
+    document.getElementById('frostInc').onclick=()=>frostEx.inc();
+    document.getElementById('frostDec').onclick=()=>frostEx.dec();
+
+    // ---------- Cone of Cold timer (12s) ----------
+    const arc = document.getElementById('timerArc');
+    const num = document.getElementById('timerNum');
+    const L = 2*Math.PI*54; // length ≈ 339.292
+    let tStart=0, running=false, reqId;
+    function frame(now){
+      if(!running) return; const elapsed = (now - tStart)/1000; const remain = Math.max(0,12 - elapsed);
+      num.textContent = remain.toFixed(1);
+      const ratio = remain/12; arc.style.strokeDashoffset = (L*ratio).toFixed(3);
+      if(remain<=0){ running=false; return; }
+      reqId = requestAnimationFrame(frame);
+    }
+    document.getElementById('tStart').onclick=()=>{ cancelAnimationFrame(reqId); running=true; arc.style.strokeDashoffset=L; tStart=performance.now(); reqId=requestAnimationFrame(frame); };
+    document.getElementById('tReset').onclick=()=>{ running=false; cancelAnimationFrame(reqId); num.textContent='12.0'; arc.style.strokeDashoffset=L; };
+
+    // ---------- Winter's Chill stacks indicator (0–2) ----------
+    const wcWrap = document.getElementById('wcStacks'); let wc=0; function wcRender(){ wcWrap.innerHTML=''; for(let i=0;i<2;i++){ const b=document.createElement('div'); b.className='icicle'+(i<wc?' active':''); wcWrap.appendChild(b);} }
+    wcRender();
+    document.getElementById('wcInc').onclick=()=>{ wc=Math.min(2,wc+1); wcRender(); };
+    document.getElementById('wcDec').onclick=()=>{ wc=Math.max(0,wc-1); wcRender(); };
+
+    // ---------- Accessibility: allow Enter/Space on buttons styled as .button ----------
+    document.querySelectorAll('.button').forEach(b=> b.setAttribute('tabindex','0'));
+  </script>
+</body>
+</html>
